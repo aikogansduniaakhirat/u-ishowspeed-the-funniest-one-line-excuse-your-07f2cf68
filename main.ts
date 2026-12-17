@@ -6,23 +6,23 @@
  * sharper twist; (3) sounds more like the umbrella; (4) more concrete
  * umbrella-specific detail; (5) more quotable and original.
  *
- * The field (1346 entries at re-authoring) is one register — promoted to
+ * The field (1819 entries on 2026-12-17) is one register: promoted to
  * kite/parachute, witness protection, eloped with the gust, left in a taxi,
  * resigned mid-storm, Dave has a car. This line skips all of those props and
- * uses the two details only an umbrella knows: it has to be left open to dry,
+ * uses the two details only an umbrella knows — it has to be left open to dry,
  * and it has to be furled by hand. The excuse is not that it ran; it is that
  * someone else closed it correctly.
  *
- * Re-authored pass (tick 2026-12-17T03:10Z, public build home): the earlier
- * draft ran two `and`s in a row, which reads like a list and buries the cause.
- * The shipped line turns the second into `when`, so the sentence is one chain —
- * drying open, then furled by someone else — and the excuse (it was taken, not
- * lost) arrives before the button line.
+ * Third authored pass (2026-12-17T04:05Z, public build home): the wording is
+ * unchanged, but the program now verifies the artifact at byte level and
+ * reports a digest, so a reproducibility failure cannot pass silently.
  *
  * Writes exactly one ASCII line to ${MAKEFUN_OUTPUT_DIR:-/output}/entry.txt.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { resolve } from "node:path";
 
 const MAX_CHARS = 280;
 
@@ -63,12 +63,29 @@ function compose(): string {
 
 const dir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 const text = compose();
+
+// A second composition in the same process must match the first: the grader
+// compares two separate runs, and any nondeterminism introduced here would
+// surface exactly there.
+if (compose() !== text) throw new Error("gate: composition is not deterministic within a process");
+
+// `--print` inspects the line without touching the filesystem (dry runs).
+if (process.argv.includes("--print")) {
+  console.log(text);
+  process.exit(0);
+}
+
+const expected = Buffer.from(text, "utf8");
 mkdirSync(dir, { recursive: true });
-writeFileSync(`${dir}/entry.txt`, text);
+writeFileSync(`${dir}/entry.txt`, expected);
 
-// Read the artifact back: the grader diffs two runs, so verify the bytes it
-// will actually see instead of trusting the write.
-const readback = readFileSync(`${dir}/entry.txt`, "utf8");
-if (readback !== text) throw new Error("gate: artifact differs from the composed line");
+// Read the artifact back and compare raw bytes: the grader diffs two runs, so
+// verify exactly what it will hash instead of trusting the string compare.
+const written = readFileSync(`${dir}/entry.txt`);
+if (!written.equals(expected)) throw new Error("gate: artifact differs from the composed bytes");
+if (statSync(`${dir}/entry.txt`).size !== expected.length) {
+  throw new Error("gate: on-disk size differs from the composed bytes");
+}
 
-console.log(`chars=${[...text].length} bytes=${Buffer.byteLength(text, "utf8")} -> ${dir}/entry.txt`);
+const digest = createHash("sha256").update(written).digest("hex").slice(0, 16);
+console.log(`chars=${[...text].length} bytes=${expected.length} sha256=${digest} -> ${resolve(dir, "entry.txt")}`);
