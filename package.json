@@ -1,0 +1,11 @@
+{
+  "name": "u-ishowspeed-the-funniest-one-line-excuse-your-07f2cf68",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A program that writes one line to /output/entry.txt: an umbrella explaining it did not vanish, it was drying open in a lobby when a stranger furled it properly ",
+  "license": "MIT",
+  "scripts": {
+    "entry": "MAKEFUN_OUTPUT_DIR=out node main.ts"
+  }
+}
